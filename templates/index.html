@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Explorer | Track & Share Updates</title>
+    <meta name="description" content="A premium tech dashboard for browsing, filtering, and tweeting the latest Google Cloud BigQuery release notes and feature updates.">
+    <!-- Modern Google Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Custom styling link -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <!-- Background glow grids for modern aesthetic -->
+    <div class="glow-bg glow-bg-1"></div>
+    <div class="glow-bg glow-bg-2"></div>
+
+    <header class="main-header">
+        <div class="header-container">
+            <div class="logo-area">
+                <div class="logo-icon">
+                    <!-- Custom SVG representing database + spark (BigQuery/analytics) -->
+                    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM13 17H11V15H13V17ZM13 13H11V7H13V13Z" fill="currentColor"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="logo-title">BigQuery Release Explorer</h1>
+                    <p class="logo-subtitle">Real-time developer updates and cloud notes</p>
+                </div>
+            </div>
+            <div class="action-area">
+                <button id="refresh-btn" class="btn btn-primary" title="Refresh Release Notes">
+                    <span id="btn-text">Refresh Feed</span>
+                    <span id="btn-spinner" class="spinner hidden"></span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="dashboard-container">
+        <!-- Filter and Search controls bar -->
+        <section class="controls-panel" aria-label="Filters and Search">
+            <div class="search-box">
+                <div class="search-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                </div>
+                <input type="text" id="search-input" placeholder="Search updates (e.g. partitioning, security, pricing)..." aria-label="Search release notes">
+                <button id="clear-search-btn" class="clear-btn hidden" title="Clear Search">&times;</button>
+            </div>
+
+            <div class="filters-group" role="group" aria-label="Filter by release type">
+                <button class="filter-pill active" data-type="all">All Updates</button>
+                <button class="filter-pill" data-type="Feature">Features</button>
+                <button class="filter-pill" data-type="Announcement">Announcements</button>
+                <button class="filter-pill" data-type="Deprecation">Deprecations</button>
+                <button class="filter-pill" data-type="Issue">Issues</button>
+                <button class="filter-pill" data-type="General">General</button>
+            </div>
+        </section>
+
+        <!-- Stats strip to show number of items and status -->
+        <section class="stats-bar" aria-label="Feed Status">
+            <div id="stats-info" class="stats-text">Loading latest updates...</div>
+            <div id="cache-indicator" class="badge badge-info hidden">Cached Mode</div>
+        </section>
+
+        <!-- Main Feed container -->
+        <section class="feed-grid" id="releases-container">
+            <!-- Loading Skeleton cards will go here dynamically or be hardcoded for instant visualization -->
+            <div class="skeleton-card"></div>
+            <div class="skeleton-card"></div>
+            <div class="skeleton-card"></div>
+        </section>
+    </main>
+
+    <!-- Tweet Composer Modal Overlay -->
+    <div id="tweet-modal" class="modal-overlay hidden" aria-hidden="true" role="dialog" aria-labelledby="modal-title">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 id="modal-title">Share BigQuery Update</h2>
+                <button id="close-modal-btn" class="close-modal" aria-label="Close modal">&times;</button>
+            </div>
+            
+            <div class="modal-body">
+                <div class="release-preview-box">
+                    <div class="preview-badge" id="modal-badge">Announcement</div>
+                    <span class="preview-date" id="modal-date">June 16, 2026</span>
+                    <div class="preview-text" id="modal-release-text">Release content preview...</div>
+                </div>
+
+                <div class="composer-container">
+                    <label for="tweet-textarea" class="composer-label">Draft your update:</label>
+                    <textarea id="tweet-textarea" rows="5" maxlength="500" placeholder="What's happening?"></textarea>
+                    
+                    <div class="composer-meta">
+                        <div class="char-counter-container">
+                            <svg class="progress-ring" width="30" height="30">
+                                <circle class="progress-ring-bg" stroke="rgba(255,255,255,0.08)" stroke-width="3" fill="transparent" r="12" cx="15" cy="15"/>
+                                <circle id="progress-circle" class="progress-ring-indicator" stroke="#4FACFE" stroke-width="3" fill="transparent" r="12" cx="15" cy="15"/>
+                            </svg>
+                            <span id="char-count">0 / 280</span>
+                        </div>
+                        <div id="tweet-warning" class="warning-text hidden">Exceeds standard 280 character limit</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button id="copy-btn" class="btn btn-secondary">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                    <span>Copy Text</span>
+                </button>
+                <button id="tweet-submit-btn" class="btn btn-tweet">
+                    <!-- X / Twitter custom brand icon -->
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                    </svg>
+                    <span>Share on X</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script loading at bottom -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
